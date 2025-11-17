@@ -1,32 +1,33 @@
 version: '3.8'
 
 services:
-  # 1. complain 서비스
   complain:
     build: 
-      context: ./complain  # ./complain 폴더의 Dockerfile을 사용
-    ports:
-      - "8001:8000" # 내 PC 8001 -> complain 컨테이너 8000
+      context: ./complain  
     env_file:
-      - ./.env       # 루트의 .env 파일을 컨테이너에 주입
+      - ./.env       
     restart: always
 
-  # 2. hamburger 서비스
   hamburger:
     build:
-      context: ./hamburger # ./hamburger 폴더의 Dockerfile을 사용
-    ports:
-      - "8002:8000" # 내 PC 8002 -> hamburger 컨테이너 8000
+      context: ./hamburger 
     env_file:
       - ./.env
     restart: always
 
-  # 3. rag 서비스
   rag:
     build:
-      context: ./rag       # ./rag 폴더의 Dockerfile을 사용
-    ports:
-      - "8003:8000" # 내 PC 8003 -> rag 컨테이너 8000
+      context: ./rag       
     env_file:
       - ./.env
     restart: always
+
+  nginx:
+    build: ./nginx  
+    ports:
+      - "8080:80"  
+    depends_on:   
+      - complain
+      - hamburger
+      - rag
+    restart: always  
