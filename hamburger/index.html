@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 햄버거 스트리밍</title>
+    <!-- Tailwind CSS 로드 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 로딩 스피너 스타일 */
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: #4f46e5;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        /* 이미지 로딩 시 부드러운 전환 */
+        #hamburgerImage {
+            transition: opacity 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center font-sans">
+
+    <div class="bg-white rounded-lg shadow-xl p-8 max-w-lg w-full">
+        <h1 class="text-3xl font-bold mb-2 text-center text-gray-800">AI 햄버거 생성기</h1>
+        <p class="text-center text-gray-600 mb-6">재료를 선택하고 햄버거를 주문하세요!</p>
+
+        <!-- 재료 선택 체크박스 -->
+        <div id="ingredients" class="grid grid-cols-2 gap-4 mb-6">
+            <label class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-100">
+                <input type="checkbox" value="1" class="form-checkbox h-5 w-5 text-indigo-600 rounded">
+                <span class="text-gray-700">1. 위쪽 빵 🍞</span>
+            </label>
+            <label class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-100">
+                <input type="checkbox" value="2" class="form-checkbox h-5 w-5 text-indigo-600 rounded">
+                <span class="text-gray-700">2. 패티 🥩</span>
+            </label>
+            <label class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-100">
+                <input type="checkbox" value="3" class="form-checkbox h-5 w-5 text-indigo-600 rounded">
+                <span class="text-gray-700">3. 악마의 뿔 😈</span>
+            </label>
+            <label class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-100">
+                <input type="checkbox" value="4" class="form-checkbox h-5 w-5 text-indigo-600 rounded">
+                <span class="text-gray-700">4. 치즈 🧀</span>
+            </label>
+            <label class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-100">
+                <input type="checkbox" value="5" class="form-checkbox h-5 w-5 text-indigo-600 rounded">
+                <span class="text-gray-700">5. 아래쪽 빵 🍞</span>
+            </label>
+        </div>
+
+        <!-- 주문 버튼 -->
+        <button id="orderButton" class="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-opacity-50 transition duration-300 ease-in-out">
+            햄버거 생성하기
+        </button>
+
+        <!-- 상태 메시지 및 이미지 표시 영역 -->
+        <div id="resultArea" class="mt-6 text-center">
+            <div id="status" class="text-gray-600 h-6 mb-4"></div>
+            
+            <!-- 로딩 스피너 (숨겨져 있음) -->
+            <div id="loader" class="spinner mx-auto hidden"></div>
+
+            <!-- 이미지 표시 -->
+            <div class="w-full h-80 bg-gray-200 rounded-lg flex items-center justify-center overflow-hidden border border-gray-300 mt-4">
+                <img id="hamburgerImage" src="https://placehold.co/512x512/e2e8f0/9ca3af?text=AI%EA%B0%80+%EA%B7%B8%EB%A6%B4+%ED%96%84%EB%B2%84%EA%B1%B0" alt="Generated Hamburger" class="w-full h-full object-cover">
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsHost = window.location.host;
+        const socket = new WebSocket(`${wsProtocol}//${wsHost}/ws/stream_hamburger`);
+
+        const orderButton = document.getElementById('orderButton');
+        const ingredientsDiv = document.getElementById('ingredients');
+        const status = document.getElementById('status');
+        const loader = document.getElementById('loader');
+        const hamburgerImage = document.getElementById('hamburgerImage');
+        const defaultImage = 'https://placehold.co/512x512/e2e8f0/9ca3af?text=AI%EA%B0%80+%EA%B7%B8%EB%A6%B4+%ED%96%84%EB%B2%84%EA%B1%B0';
+
+        let isStreaming = false;
+
+        // WebSocket 연결 성공
+        socket.onopen = () => {
+            console.log('WebSocket이 연결되었습니다.');
+            status.textContent = '서버에 연결되었습니다. 햄버거를 주문하세요!';
+            orderButton.disabled = false;
+        };
+
+        // WebSocket 메시지 수신
+        socket.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+
+            switch (data.type) {
+                case 'partial_image':
+                    console.log(`부분 이미지 ${data.index} 수신 중...`);
+                    status.textContent = `햄버거 생성 중... (조각 ${data.index + 1}/3 받는 중)`;
+                    // 부분 이미지를 받으면 바로 표시
+                    hamburgerImage.src = `data:image/png;base64,${data.b64_data}`;
+                    hamburgerImage.style.opacity = '1';
+                    break;
+                
+                case 'full_image':
+                    console.log('최종 이미지 수신 완료');
+                    status.textContent = '햄버거 생성 완료!';
+                    // 최종 이미지 표시
+                    hamburgerImage.src = `data:image/png;base64,${data.b64_data}`;
+                    hamburgerImage.style.opacity = '1';
+                    break;
+
+                case 'stream_done':
+                    console.log('스트림 완료');
+                    status.textContent = '햄버거 생성 완료! 새롭게 주문할 수 있습니다.';
+                    loader.classList.add('hidden'); // 로더 숨기기
+                    orderButton.disabled = false; // 버튼 활성화
+                    isStreaming = false;
+                    break;
+
+                case 'error':
+                    console.error('서버 오류:', data.message);
+                    status.textContent = `오류: ${data.message}`;
+                    loader.classList.add('hidden');
+                    orderButton.disabled = false;
+                    isStreaming = false;
+                    // 오류 발생 시 기본 이미지로 리셋
+                    setTimeout(() => {
+                        hamburgerImage.src = defaultImage;
+                        status.textContent = '오류가 발생했습니다. 다시 시도하세요.';
+                    }, 3000);
+                    break;
+            }
+        };
+
+        // WebSocket 연결 종료
+        socket.onclose = () => {
+            console.log('WebSocket 연결이 종료되었습니다.');
+            status.textContent = '서버 연결이 끊겼습니다. 페이지를 새로고침하세요.';
+            orderButton.disabled = true;
+        };
+
+        // WebSocket 오류
+        socket.onerror = (error) => {
+            console.error('WebSocket 오류:', error);
+            status.textContent = 'WebSocket 연결에 실패했습니다.';
+        };
+
+        // 주문 버튼 클릭 이벤트
+        orderButton.addEventListener('click', () => {
+            if (isStreaming || socket.readyState !== WebSocket.OPEN) {
+                return;
+            }
+
+            const selectedCheckboxes = ingredientsDiv.querySelectorAll('input[type="checkbox"]:checked');
+            const selectedExamples = Array.from(selectedCheckboxes).map(cb => parseInt(cb.value));
+            
+            // 선택된 재료를 정렬하여 서버의 [1, 2, 4, 5]와 비교
+            selectedExamples.sort((a, b) => a - b); 
+
+            console.log('선택된 재료:', selectedExamples);
+
+            // UI 초기화
+            status.textContent = 'AI에게 햄버거를 주문하는 중...';
+            loader.classList.remove('hidden'); // 로더 표시
+            orderButton.disabled = true; // 버튼 비활성화
+            isStreaming = true;
+            // 이미지를 약간 투명하게 하여 로딩 중임을 표시
+            hamburgerImage.style.opacity = '0.5';
+
+            // 서버로 JSON 요청 전송
+            socket.send(JSON.stringify({ examples: selectedExamples }));
+        });
+
+    </script>
+</body>
+</html>
