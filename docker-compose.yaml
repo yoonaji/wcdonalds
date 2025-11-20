@@ -2,32 +2,31 @@ version: '3.8'
 
 services:
   complain:
-    build: 
-      context: ./complain  
+    image: yoonaji/wcdonalds-complain:latest  # << 업로드하신 이미지 사용
     env_file:
       - ./.env       
     restart: always
+    # Cloud SQL 연결을 위한 포트 노출은 일반적으로 필요 없으나,
+    # 필요하다면 여기에 ports 설정을 추가할 수 있습니다.
 
   hamburger:
-    build:
-      context: ./hamburger 
+    image: yoonaji/wcdonalds-hamburger:latest # << 업로드하신 이미지 사용
     env_file:
       - ./.env
     restart: always
 
   rag:
-    build:
-      context: ./rag       
+    image: yoonaji/wcdonalds-rag:latest       # << 업로드하신 이미지 사용
     env_file:
       - ./.env
     restart: always
 
   nginx:
-    build: ./nginx  
+    image: yoonaji/wcdonalds-nginx:latest     # << 업로드하신 이미지 사용
     ports:
-      - "8080:80"  
+      - "8080:80"  # 외부 8080 포트로 Nginx의 80 포트를 연결
     depends_on:   
       - complain
       - hamburger
       - rag
-    restart: always  
+    restart: always
